@@ -95,8 +95,13 @@ fun HomeScreen(
         ) {
             StatusPill(
                 title = "Gemini",
-                value = if (state.health.geminiConfigured) "Active" else if (state.health.reachable) "No Key" else "Offline",
-                accent = if (state.health.geminiConfigured) MuseGreen else MuseAmber,
+                value = when {
+                    state.health.geminiConfigured -> "Active"
+                    state.settings.geminiApiKey.isNotBlank() -> "Direct AI"
+                    state.health.reachable -> "No Key"
+                    else -> "Setup"
+                },
+                accent = if (state.health.geminiConfigured || state.settings.geminiApiKey.isNotBlank()) MuseGreen else MuseAmber,
                 modifier = Modifier.weight(1f).clickable { onNavigate("settings") }
             )
             StatusPill(

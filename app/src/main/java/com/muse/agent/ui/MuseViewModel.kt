@@ -22,6 +22,7 @@ import com.muse.agent.data.models.MuseSettings
 import com.muse.agent.data.models.OrbState
 import com.muse.agent.data.models.TaskItem
 import com.muse.agent.data.models.VoiceLanguage
+import com.muse.agent.data.remote.DirectGeminiClient
 import com.muse.agent.pairing.PairingCodeParser
 import com.muse.agent.voice.MuseVoiceEngine
 import com.muse.agent.voice.MuseVoiceForegroundService
@@ -149,6 +150,10 @@ class MuseViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         val cfg = _state.value.settings
+        if (!DirectGeminiClient.isValidHttpUrl(cfg.backendUrl)) {
+            _state.update { it.copy(health = BackendHealth(reachable = false)) }
+            return
+        }
         viewModelScope.launch {
             val h = api.health(cfg.backendUrl)
             _state.update { it.copy(health = h) }
@@ -172,6 +177,11 @@ class MuseViewModel(application: Application) : AndroidViewModel(application) {
 
     fun connectRealtime() {
         val cfg = _state.value.settings
+        if (!DirectGeminiClient.isValidHttpUrl(cfg.backendUrl) || cfg.deviceToken.isBlank()) {
+            api.disconnectWebSocket()
+            _state.update { it.copy(wsConnected = false) }
+            return
+        }
         api.connectWebSocket(
             baseUrl = cfg.backendUrl,
             token = cfg.deviceToken,
@@ -210,6 +220,103 @@ class MuseViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         viewModelScope.launch {
+            val useDirectGemini = cfg.geminiApiKey.isNotBlank() &&
+                (!_state.value.health.reachable || !DirectGeminiClient.isValidHttpUrl(cfg.backendUrl))
+
+            if (useDirectGemini) {
+                val directRes = DirectGeminiClient.chat(
+                    apiKey = cfg.geminiApiKey,
+                    model = cfg.geminiModel,
+                    message = trimmed,
+                    languageCode = cfg.language.code,
+                    memories = _state.value.memories,
+                    previousInteractionId = store.getDirectInteractionId(),
+                    attachments = listOfNotNull(attachment)
+                )
+                directRes.onSuccess { res ->
+                    if (!res.interactionId.isNullOrBlank()) {
+                        store.setDirectInteractionId(res.interactionId)
+                    }
+                    val botMsg = ChatMessage(
+                        id = "d_${UUID.randomUUID().toString().take(10)}",
+                        conversationId = convId,
+                        role = "assistant",
+                        content = res.reply,
+                        language = cfg.language.code,
+                        toolSummary = if (res.usedSearch) "Direct Gemini • Google Search" else "Direct Gemini (${cfg.geminiModel})"
+                    )
+                    store.saveMessage(botMsg)
+                    _state.update {
+                        it.copy(
+                            messages = it.messages + botMsg,
+                            isSending = false,
+                            orbState = if (it.settings.micMuted) OrbState.MUTED else OrbState.IDLE
+                        )
+                    }
+                    if (cfg.autoSpeakReplies) voiceEngine?.speak(res.reply)
+                }.onFailure { err ->
+                    val safeMsg = DirectGeminiClient.redactKey(err.message ?: "Unknown error", cfg.geminiApiKey)
+                    val botMsg = ChatMessage(
+                        id = "e_${UUID.randomUUID().toString().take(10)}",
+                        conversationId = convId,
+                        role = "assistant",
+                        content = "Direct Gemini error:\n$safeMsg\n\nCheck Settings > Gemini API Key and your internet connection."
+                    )
+                    store.saveMessage(botMsg)
+                    _state.update {
+                        it.copy(
+                            messages = it.messages + botMsg,
+                            isSending = false,
+                            orbState = if (it.settings.micMuted) OrbState.MUTED else OrbState.IDLE
+                        )
+                    }
+                }
+                return@launch
+            }
+
+            if (DirectGeminiClient.isLikelyApiKey(cfg.backendUrl)) {
+                val hintMsg = ChatMessage(
+                    id = "e_${UUID.randomUUID().toString().take(10)}",
+                    conversationId = convId,
+                    role = "assistant",
+                    content = "It looks like you pasted a Gemini API key into Settings > Backend URL!\n\n" +
+                        "Fix it in 2 quick steps:\n" +
+                        "1. Open Settings.\n" +
+                        "2. Paste your API key into \"Gemini API Key (Direct Phone Mode)\" — NOT Backend URL — and tap Save.\n" +
+                        "3. Leave Backend URL for your laptop server (e.g. http://192.168.1.50:8000)."
+                )
+                store.saveMessage(hintMsg)
+                _state.update {
+                    it.copy(
+                        messages = it.messages + hintMsg,
+                        isSending = false,
+                        orbState = if (it.settings.micMuted) OrbState.MUTED else OrbState.IDLE
+                    )
+                }
+                return@launch
+            }
+
+            if (!DirectGeminiClient.isValidHttpUrl(cfg.backendUrl)) {
+                val hintMsg = ChatMessage(
+                    id = "e_${UUID.randomUUID().toString().take(10)}",
+                    conversationId = convId,
+                    role = "assistant",
+                    content = "MUSE is not configured yet.\n\n" +
+                        "Open Settings and either:\n" +
+                        "• Paste your Gemini API key into \"Gemini API Key (Direct Phone Mode)\" to chat right away with no laptop needed, OR\n" +
+                        "• Enter your backend URL starting with http:// or https:// (e.g. http://192.168.1.50:8000)."
+                )
+                store.saveMessage(hintMsg)
+                _state.update {
+                    it.copy(
+                        messages = it.messages + hintMsg,
+                        isSending = false,
+                        orbState = if (it.settings.micMuted) OrbState.MUTED else OrbState.IDLE
+                    )
+                }
+                return@launch
+            }
+
             val result = api.sendChat(
                 baseUrl = cfg.backendUrl,
                 token = cfg.deviceToken,
@@ -243,7 +350,7 @@ class MuseViewModel(application: Application) : AndroidViewModel(application) {
                     id = "e_${UUID.randomUUID().toString().take(10)}",
                     conversationId = convId,
                     role = "assistant",
-                    content = "Could not reach MUSE backend at ${cfg.backendUrl}.\nReason: ${err.message}\n\nCheck Settings > Backend URL and make sure your backend is running."
+                    content = "Could not reach MUSE backend at ${cfg.backendUrl}.\nReason: ${err.message}\n\nTip: You can also paste your Gemini API key in Settings > Direct Phone Mode to chat without a laptop."
                 )
                 store.saveMessage(errMsg)
                 _state.update {
@@ -288,6 +395,19 @@ class MuseViewModel(application: Application) : AndroidViewModel(application) {
 
     fun addMemory(category: String, key: String, value: String) {
         val cfg = _state.value.settings
+        if (!_state.value.health.reachable) {
+            val localItem = MemoryItem(
+                id = "local_${UUID.randomUUID().toString().take(10)}",
+                category = category,
+                key = key,
+                value = value,
+                source = "user"
+            )
+            store.upsertLocalMemory(localItem)
+            _state.update { it.copy(memories = store.loadLocalMemories()) }
+            setBanner("Memory saved locally on phone.")
+            return
+        }
         viewModelScope.launch {
             api.addMemory(cfg.backendUrl, cfg.deviceToken, category, key, value)
                 .onSuccess {
@@ -300,6 +420,11 @@ class MuseViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteMemory(id: String) {
         val cfg = _state.value.settings
+        if (!_state.value.health.reachable || id.startsWith("local_")) {
+            store.deleteLocalMemory(id)
+            _state.update { it.copy(memories = store.loadLocalMemories()) }
+            return
+        }
         viewModelScope.launch {
             api.deleteMemory(cfg.backendUrl, cfg.deviceToken, id)
                 .onSuccess { refreshAll() }

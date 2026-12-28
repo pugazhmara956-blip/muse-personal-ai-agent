@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -32,9 +33,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.muse.agent.data.models.MuseSettings
+import com.muse.agent.data.remote.DirectGeminiClient
 import com.muse.agent.ui.MuseUiState
+import com.muse.agent.ui.theme.MuseAmber
 import com.muse.agent.ui.theme.MuseBlue
 import com.muse.agent.ui.theme.MuseBorder
 import com.muse.agent.ui.theme.MuseCyan
@@ -51,8 +55,13 @@ fun SettingsScreen(
     onReconnect: () -> Unit
 ) {
     val context = LocalContext.current
+    var geminiApiKey by remember(state.settings.geminiApiKey) { mutableStateOf(state.settings.geminiApiKey) }
+    var geminiModel by remember(state.settings.geminiModel) { mutableStateOf(state.settings.geminiModel) }
     var backendUrl by remember(state.settings.backendUrl) { mutableStateOf(state.settings.backendUrl) }
     var deviceName by remember(state.settings.deviceName) { mutableStateOf(state.settings.deviceName) }
+
+    val urlLooksLikeKey = DirectGeminiClient.isLikelyApiKey(backendUrl)
+    val urlValidOrEmpty = backendUrl.isBlank() || DirectGeminiClient.isValidHttpUrl(backendUrl)
 
     Column(
         modifier = Modifier
@@ -63,10 +72,52 @@ fun SettingsScreen(
     ) {
         Text("Settings & Privacy", style = MaterialTheme.typography.titleLarge, color = MuseText)
 
-        // Backend Connection
-        SectionCard("Backend Connection (No API keys in APK)") {
+        // Direct Phone Mode — No Laptop Needed!
+        SectionCard("Direct Phone AI (No Laptop Needed)") {
             Text(
-                "GEMINI_API_KEY lives securely on your backend server, never inside the Android APK.",
+                "Paste your Google Gemini API key here to chat & speak directly on your phone (stored encrypted on-device, never uploaded to GitHub or hardcoded in the APK).",
+                color = MuseMuted,
+                style = MaterialTheme.typography.bodySmall
+            )
+            OutlinedTextField(
+                value = geminiApiKey,
+                onValueChange = { geminiApiKey = it },
+                label = { Text("Gemini API Key (AIza... or AQ....)") },
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            Text("Model", color = MuseMuted, style = MaterialTheme.typography.labelMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("gemini-helium", "gemini-4-neon", "gemini-3.5-flash-lite").forEach { m ->
+                    FilterChip(
+                        selected = geminiModel == m,
+                        onClick = { geminiModel = m },
+                        label = { Text(m.removePrefix("gemini-"), maxLines = 1) }
+                    )
+                }
+            }
+            Button(
+                onClick = {
+                    val cleanedBackend = if (DirectGeminiClient.isLikelyApiKey(backendUrl)) "" else backendUrl.trim()
+                    onSave(
+                        state.settings.copy(
+                            geminiApiKey = geminiApiKey.trim(),
+                            geminiModel = geminiModel.trim().ifBlank { "gemini-helium" },
+                            backendUrl = cleanedBackend
+                        )
+                    )
+                    backendUrl = cleanedBackend
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = MuseBlue),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Save Gemini Key (Direct Mode)") }
+        }
+
+        // Cross-Device Backend Connection
+        SectionCard("Laptop / Backend Sync (Optional)") {
+            Text(
+                "Enter your MUSE backend URL only if you are pairing with a Windows 11 laptop or Chrome extension. Must start with http:// or https://",
                 color = MuseMuted,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -74,9 +125,23 @@ fun SettingsScreen(
                 value = backendUrl,
                 onValueChange = { backendUrl = it },
                 label = { Text("Backend URL (e.g. http://192.168.1.50:8000)") },
+                isError = urlLooksLikeKey || !urlValidOrEmpty,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
+            if (urlLooksLikeKey) {
+                Text(
+                    "That looks like a Gemini API key — paste it into the \"Direct Phone AI\" field above instead!",
+                    color = MuseAmber,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            } else if (!urlValidOrEmpty) {
+                Text(
+                    "URL must start with http:// or https:// (or leave blank for Direct Phone Mode).",
+                    color = MuseAmber,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
             OutlinedTextField(
                 value = deviceName,
                 onValueChange = { deviceName = it },
@@ -86,12 +151,33 @@ fun SettingsScreen(
             )
             Button(
                 onClick = {
-                    onSave(state.settings.copy(backendUrl = backendUrl.trim(), deviceName = deviceName.trim()))
-                    onReconnect()
+                    if (urlLooksLikeKey) {
+                        // Automatically help beginner move key to the right field!
+                        geminiApiKey = backendUrl.trim()
+                        backendUrl = ""
+                        onSave(
+                            state.settings.copy(
+                                geminiApiKey = geminiApiKey,
+                                geminiModel = geminiModel.trim().ifBlank { "gemini-helium" },
+                                backendUrl = "",
+                                deviceName = deviceName.trim()
+                            )
+                        )
+                    } else {
+                        onSave(
+                            state.settings.copy(
+                                backendUrl = backendUrl.trim(),
+                                deviceName = deviceName.trim()
+                            )
+                        )
+                        onReconnect()
+                    }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = MuseBlue),
+                colors = ButtonDefaults.buttonColors(containerColor = MuseSurfaceAlt),
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Save & Reconnect") }
+            ) {
+                Text(if (urlLooksLikeKey) "Move Key to Direct Mode & Save" else "Save & Reconnect Backend")
+            }
         }
 
         // Voice & Privacy Controls

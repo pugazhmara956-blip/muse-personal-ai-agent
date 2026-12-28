@@ -73,6 +73,8 @@ class MuseLocalStore(context: Context) : SQLiteOpenHelper(context, "muse_local.d
             backendUrl = prefs.getString("backend_url", "http://10.0.2.2:8000") ?: "http://10.0.2.2:8000",
             deviceToken = prefs.getString("device_token", "") ?: "",
             deviceName = prefs.getString("device_name", "My-Android-Phone") ?: "My-Android-Phone",
+            geminiApiKey = prefs.getString("gemini_api_key", "") ?: "",
+            geminiModel = prefs.getString("gemini_model", "gemini-helium") ?: "gemini-helium",
             language = lang,
             speechRate = prefs.getFloat("speech_rate", 1.0f),
             wakePhraseEnabled = prefs.getBoolean("wake_phrase", false),
@@ -87,6 +89,8 @@ class MuseLocalStore(context: Context) : SQLiteOpenHelper(context, "muse_local.d
             .putString("backend_url", s.backendUrl.trim().trimEnd('/'))
             .putString("device_token", s.deviceToken.trim())
             .putString("device_name", s.deviceName.trim())
+            .putString("gemini_api_key", s.geminiApiKey.trim())
+            .putString("gemini_model", s.geminiModel.trim().ifBlank { "gemini-helium" })
             .putString("language", s.language.code)
             .putFloat("speech_rate", s.speechRate)
             .putBoolean("wake_phrase", s.wakePhraseEnabled)
@@ -99,6 +103,11 @@ class MuseLocalStore(context: Context) : SQLiteOpenHelper(context, "muse_local.d
     fun getLastConversationId(): String? = prefs.getString("last_conv_id", null)
     fun setLastConversationId(id: String?) {
         prefs.edit().putString("last_conv_id", id).apply()
+    }
+
+    fun getDirectInteractionId(): String? = prefs.getString("direct_interaction_id", null)
+    fun setDirectInteractionId(id: String?) {
+        prefs.edit().putString("direct_interaction_id", id).apply()
     }
 
     fun saveMessage(msg: ChatMessage) {
@@ -142,6 +151,22 @@ class MuseLocalStore(context: Context) : SQLiteOpenHelper(context, "muse_local.d
     fun clearMessages() {
         writableDatabase.delete("messages", null, null)
         setLastConversationId(null)
+        setDirectInteractionId(null)
+    }
+
+    fun upsertLocalMemory(item: MemoryItem) {
+        val cv = ContentValues().apply {
+            put("id", item.id)
+            put("category", item.category)
+            put("mem_key", item.key)
+            put("mem_value", item.value)
+            put("source", item.source)
+        }
+        writableDatabase.insertWithOnConflict("memories", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun deleteLocalMemory(id: String) {
+        writableDatabase.delete("memories", "id = ?", arrayOf(id))
     }
 
     fun replaceMemories(items: List<MemoryItem>) {

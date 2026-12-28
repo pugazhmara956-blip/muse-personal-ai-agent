@@ -60,6 +60,8 @@ data class MuseSettings(
     val backendUrl: String = "http://10.0.2.2:8000",
     val deviceToken: String = "",
     val deviceName: String = "My-Android-Phone",
+    val geminiApiKey: String = "",
+    val geminiModel: String = "gemini-helium",
     val language: VoiceLanguage = VoiceLanguage.AUTO,
     val speechRate: Float = 1.0f,
     val wakePhraseEnabled: Boolean = false,

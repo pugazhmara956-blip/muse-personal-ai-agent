@@ -50,6 +50,9 @@ class MuseApiClient {
     }
 
     suspend fun health(baseUrl: String): BackendHealth = withContext(Dispatchers.IO) {
+        if (!DirectGeminiClient.isValidHttpUrl(baseUrl)) {
+            return@withContext BackendHealth(reachable = false)
+        }
         try {
             val req = Request.Builder().url("${baseUrl.trimEnd('/')}/api/health").get().build()
             client.newCall(req).execute().use { resp ->
@@ -374,7 +377,7 @@ class MuseApiClient {
         onEvent: (eventType: String, data: JSONObject) -> Unit
     ) {
         disconnectWebSocket()
-        if (token.isBlank()) {
+        if (token.isBlank() || !DirectGeminiClient.isValidHttpUrl(baseUrl)) {
             onStatusChanged(false)
             return
         }
