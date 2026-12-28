@@ -1,0 +1,45 @@
+name: MUSE Cross-Platform Tests
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  python-and-extension-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Python test dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r backend/requirements.txt
+          pip install psutil
+
+      - name: Run Backend pytest suite
+        run: pytest backend/tests -v
+
+      - name: Run Windows Agent pytest suite
+        run: pytest windows_agent/tests -v
+
+      - name: Validate Chrome MV3 Extension
+        run: |
+          node chrome_extension/tests/validate_extension.mjs
+          node --check chrome_extension/service-worker.js
+          node --check chrome_extension/content-script.js
+          node --check chrome_extension/popup/popup.js
+          node --check chrome_extension/sidepanel/sidepanel.js

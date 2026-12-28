@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">MUSE</string>
+    <string name="accessibility_service_label">MUSE திரை தானியங்கி</string>
+    <string name="accessibility_service_description">நீங்கள் கேட்கும்போது மட்டும் திரையைப் படிக்கவும், பொத்தான்களை அழுத்தவும், உரையை உள்ளிடவும் MUSE-க்கு அனுமதி அளிக்கிறது. கடவுச்சொற்களை எப்போதும் படிக்காது.</string>
+    <string name="notification_listener_label">MUSE அறிவிப்பு உதவியாளர்</string>
+    <string name="voice_channel_name">MUSE குரல் உதவியாளர்</string>
+    <string name="voice_channel_desc">Hey MUSE குரல் பயன்முறை இயங்கும்போது மைக்ரோஃபோன் நிலை அறிவிப்பு.</string>
+</resources>

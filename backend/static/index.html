@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MUSE — Personal Autonomous AI Agent</title>
+  <style>
+    :root {
+      --bg: #070913;
+      --panel: #0e1326;
+      --panel-2: #141a33;
+      --border: #232c52;
+      --text: #e9edff;
+      --muted: #8b96c2;
+      --blue: #4f8cff;
+      --purple: #8b5cf6;
+      --cyan: #22d3ee;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #181740 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 240px 1fr;
+    }
+    aside {
+      background: rgba(14, 19, 38, 0.92);
+      border-right: 1px solid var(--border);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-dot {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: conic-gradient(from 0deg, var(--blue), var(--purple), var(--cyan), var(--blue));
+      box-shadow: 0 0 18px rgba(139, 92, 246, 0.55);
+      animation: spin 8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .brand h1 { font-size: 1.25rem; letter-spacing: 0.14em; }
+    .brand small { display: block; color: var(--muted); font-size: 0.7rem; letter-spacing: 0.06em; }
+    nav { display: flex; flex-direction: column; gap: 6px; }
+    nav button {
+      background: transparent; color: var(--muted); border: 1px solid transparent;
+      text-align: left; padding: 10px 12px; border-radius: 10px; cursor: pointer; font-size: 0.92rem;
+    }
+    nav button.active, nav button:hover {
+      background: rgba(79, 140, 255, 0.14); color: var(--text); border-color: rgba(139, 92, 246, 0.45);
+    }
+    .status-box {
+      margin-top: auto; background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px; font-size: 0.78rem; color: var(--muted); line-height: 1.6;
+    }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600;
+    }
+    .pill.ok { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+    .pill.warn { background: rgba(245, 158, 11, 0.18); color: #fde68a; }
+    .pill.err { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+    main { padding: 24px; display: flex; flex-direction: column; gap: 18px; max-width: 1100px; width: 100%; }
+    .orb-wrap { display: flex; align-items: center; gap: 18px; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 18px 22px; }
+    .orb {
+      width: 68px; height: 68px; border-radius: 50%; flex-shrink: 0;
+      background: radial-gradient(circle at 30% 30%, #93c5fd, var(--purple) 55%, #1d4ed8 100%);
+      box-shadow: 0 0 28px rgba(79, 140, 255, 0.55), 0 0 60px rgba(139, 92, 246, 0.35);
+      animation: pulse 3s ease-in-out infinite;
+    }
+    @keyframes pulse { 50% { transform: scale(1.07); box-shadow: 0 0 38px rgba(34, 211, 238, 0.7), 0 0 70px rgba(139, 92, 246, 0.5); } }
+    .tab { display: none; flex-direction: column; gap: 14px; }
+    .tab.active { display: flex; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
+    .messages { min-height: 320px; max-height: 460px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .msg { padding: 12px 14px; border-radius: 12px; max-width: 85%; white-space: pre-wrap; line-height: 1.5; font-size: 0.94rem; }
+    .msg.user { align-self: flex-end; background: linear-gradient(135deg, var(--blue), var(--purple)); }
+    .msg.assistant { align-self: flex-start; background: var(--panel-2); border: 1px solid var(--border); }
+    .row { display: flex; gap: 10px; align-items: center; }
+    input, textarea, select {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; font-size: 0.92rem; width: 100%;
+    }
+    button.primary {
+      background: linear-gradient(135deg, var(--blue), var(--purple)); color: white; border: none;
+      border-radius: 10px; padding: 10px 18px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    button.secondary {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 14px; cursor: pointer;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+    .qr-img { width: 200px; height: 200px; background: white; padding: 8px; border-radius: 12px; margin-top: 10px; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    @media (max-width: 780px) { body { grid-template-columns: 1fr; } aside { border-right: none; border-bottom: 1px solid var(--border); } }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div><h1>MUSE</h1><small>AUTONOMOUS AI AGENT</small></div>
+    </div>
+    <nav>
+      <button class="active" data-tab="chat">Chat &amp; Voice</button>
+      <button data-tab="devices">Devices &amp; Pairing</button>
+      <button data-tab="memory">Personal Memory</button>
+      <button data-tab="tasks">Tasks &amp; Approvals</button>
+    </nav>
+    <div class="status-box" id="statusBox">Connecting to MUSE backend...</div>
+  </aside>
+
+  <main>
+    <section class="orb-wrap">
+      <div class="orb"></div>
+      <div>
+        <h2>Hello, I am MUSE</h2>
+        <p class="muted" id="subtitle">Cross-device personal AI agent powered by Google Gemini (English &amp; தமிழ்)</p>
+      </div>
+    </section>
+
+    <section class="tab active" id="tab-chat">
+      <div class="card messages" id="messages"></div>
+      <div class="card row">
+        <select id="langSelect" style="max-width:130px">
+          <option value="auto">Auto EN/TA</option>
+          <option value="en">English</option>
+          <option value="ta">தமிழ் (Tamil)</option>
+        </select>
+        <input id="chatInput" placeholder="Ask MUSE anything — coding, science, Tamil, web search, browser or laptop tasks..." />
+        <button class="primary" id="sendBtn">Send</button>
+      </div>
+    </section>
+
+    <section class="tab" id="tab-devices">
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <h3>Pair Android, Windows 11, or Chrome</h3>
+          <button class="primary" id="genQrBtn">Generate Pairing QR</button>
+        </div>
+        <div id="qrResult" style="margin-top:12px"></div>
+      </div>
+      <div class="card">
+        <h3>Paired Devices</h3>
+        <div class="grid" id="deviceGrid" style="margin-top:12px"></div>
+      </div>
+    </section>
+
+    <section class="tab" id="tab-memory">
+      <div class="card row">
+        <select id="memCat" style="max-width:150px">
+          <option value="note">Note</option>
+          <option value="preference">Preference</option>
+          <option value="language">Language</option>
+          <option value="project">Project</option>
+          <option value="task">Task</option>
+        </select>
+        <input id="memKey" placeholder="Key (e.g., preferred_language)" />
+        <input id="memVal" placeholder="Value (passwords/API keys are blocked)" />
+        <button class="primary" id="addMemBtn">Save</button>
+      </div>
+      <div class="card" id="memoryList"></div>
+    </section>
+
+    <section class="tab" id="tab-tasks">
+      <div class="card">
+        <h3>Pending Approvals</h3>
+        <div id="approvalList" style="margin-top:10px"></div>
+      </div>
+      <div class="card">
+        <h3>Recent Task Execution History</h3>
+        <div id="taskList" style="margin-top:10px"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let conversationId = null;
+
+    document.querySelectorAll('nav button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+        if (btn.dataset.tab === 'devices') loadDevices();
+        if (btn.dataset.tab === 'memory') loadMemories();
+        if (btn.dataset.tab === 'tasks') loadTasksAndApprovals();
+      });
+    });
+
+    function addBubble(role, text) {
+      const box = document.getElementById('messages');
+      const div = document.createElement('div');
+      div.className = 'msg ' + role;
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function loadHealth() {
+      const r = await fetch('/api/health');
+      const d = await r.json();
+      const badge = d.gemini_configured
+        ? '<span class="pill ok">Gemini Active</span>'
+        : '<span class="pill warn">API Key Missing</span>';
+      document.getElementById('statusBox').innerHTML =
+        `<div>${badge}</div>
+         <div>Model: <b>${d.gemini_model}</b></div>
+         <div>Online devices: <b>${d.connected_devices}</b></div>
+         <div>Web search: <b>${d.web_search_provider}</b></div>`;
+    }
+
+    async function sendChat() {
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      addBubble('user', text);
+      try {
+        const r = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: text,
+            conversation_id: conversationId,
+            language: document.getElementById('langSelect').value
+          })
+        });
+        const d = await r.json();
+        conversationId = d.conversation_id;
+        addBubble('assistant', d.reply || d.detail || 'No reply');
+        loadHealth();
+      } catch (e) {
+        addBubble('assistant', 'Connection error: ' + e.message);
+      }
+    }
+
+    document.getElementById('sendBtn').addEventListener('click', sendChat);
+    document.getElementById('chatInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') sendChat();
+    });
+
+    document.getElementById('genQrBtn').addEventListener('click', async () => {
+      const r = await fetch('/api/pairing/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ label: 'MUSE Paired Device', server_url: location.origin })
+      });
+      const d = await r.json();
+      document.getElementById('qrResult').innerHTML =
+        `<p>Pairing Code: <b style="font-size:1.25rem;letter-spacing:0.12em">${d.code}</b></p>
+         <p class="muted">Server URL: ${d.server_url} (expires soon)</p>
+         ${d.qr_png_base64 ? `<img class="qr-img" src="data:image/png;base64,${d.qr_png_base64}" alt="MUSE Pairing QR Code"/>` : ''}`;
+    });
+
+    async function loadDevices() {
+      const r = await fetch('/api/devices');
+      const devs = await r.json();
+      const grid = document.getElementById('deviceGrid');
+      if (!devs.length) {
+        grid.innerHTML = '<p class="muted">No devices paired yet. Generate a QR code above to connect Android or Windows.</p>';
+        return;
+      }
+      grid.innerHTML = devs.map(d =>
+        `<div class="card" style="background:var(--panel-2)">
+          <div class="row" style="justify-content:space-between">
+            <b>${d.name}</b>
+            <span class="pill ${d.online ? 'ok' : (d.is_revoked ? 'err' : 'warn')}">${d.is_revoked ? 'Revoked' : (d.online ? 'Online' : 'Offline')}</span>
+          </div>
+          <p class="muted" style="margin-top:6px">Type: ${d.device_type}</p>
+        </div>`
+      ).join('');
+    }
+
+    async function loadMemories() {
+      const r = await fetch('/api/memories');
+      const mems = await r.json();
+      const box = document.getElementById('memoryList');
+      if (!mems.length) { box.innerHTML = '<p class="muted">No memories saved yet.</p>'; return; }
+      box.innerHTML = mems.map(m =>
+        `<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+          <div><span class="pill ok">${m.category}</span> <b>${m.key}</b>: ${m.value}</div>
+          <button class="secondary" data-del="${m.id}">Delete</button>
+        </div>`
+      ).join('');
+      box.querySelectorAll('[data-del]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          await fetch('/api/memories/' + btn.dataset.del, { method: 'DELETE' });
+          loadMemories();
+        });
+      });
+    }
+
+    document.getElementById('addMemBtn').addEventListener('click', async () => {
+      const r = await fetch('/api/memories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          category: document.getElementById('memCat').value,
+          key: document.getElementById('memKey').value,
+          value: document.getElementById('memVal').value
+        })
+      });
+      if (!r.ok) {
+        const e = await r.json();
+        alert(e.detail || 'Blocked');
+        return;
+      }
+      document.getElementById('memKey').value = '';
+      document.getElementById('memVal').value = '';
+      loadMemories();
+    });
+
+    async function loadTasksAndApprovals() {
+      const [ar, tr] = await Promise.all([fetch('/api/approvals'), fetch('/api/tasks')]);
+      const approvals = await ar.json();
+      const tasks = await tr.json();
+      const ab = document.getElementById('approvalList');
+      ab.innerHTML = approvals.length ? approvals.map(a =>
+        `<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+          <div><b>${a.target_device}.${a.action}</b> — ${a.reason}</div>
+          <div class="row">
+            <button class="primary" data-apr="${a.id}" data-ok="true">Approve</button>
+            <button class="secondary" data-apr="${a.id}" data-ok="false">Reject</button>
+          </div>
+        </div>`
+      ).join('') : '<p class="muted">No pending approvals.</p>';
+      ab.querySelectorAll('[data-apr]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          await fetch('/api/approvals/' + btn.dataset.apr + '/decide', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ approved: btn.dataset.ok === 'true' })
+          });
+          loadTasksAndApprovals();
+        });
+      });
+
+      const tb = document.getElementById('taskList');
+      tb.innerHTML = tasks.length ? tasks.map(t =>
+        `<div style="padding:8px 0;border-bottom:1px solid var(--border)">
+          <span class="pill ${t.status === 'completed' ? 'ok' : (t.status === 'failed' ? 'err' : 'warn')}">${t.status}</span>
+          <b>${t.target_device}.${t.action}</b>
+          ${t.error_message ? `<div class="muted">${t.error_message}</div>` : ''}
+        </div>`
+      ).join('') : '<p class="muted">No tasks recorded yet.</p>';
+    }
+
+    addBubble('assistant', 'Welcome to MUSE! Pair your Android phone, Windows 11 laptop, and Chrome extension from the Devices tab — or ask me anything right here.');
+    loadHealth();
+    setInterval(loadHealth, 15000);
+  </script>
+</body>
+</html>

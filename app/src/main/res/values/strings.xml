@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">MUSE</string>
+    <string name="accessibility_service_label">MUSE Screen Automation</string>
+    <string name="accessibility_service_description">Allows MUSE to read screen text, tap buttons, enter text, and scroll ONLY when you ask MUSE to perform an Android action. You can disable this anytime in Android Settings. MUSE never reads passwords or bypasses security.</string>
+    <string name="notification_listener_label">MUSE Notification Assistant</string>
+    <string name="voice_channel_name">MUSE Voice Assistant</string>
+    <string name="voice_channel_desc">Active microphone listening notification while Hey MUSE voice mode is enabled.</string>
+</resources>

@@ -1,0 +1,31 @@
+body {
+  width: 280px;
+  margin: 0;
+  padding: 14px;
+  background: #070913;
+  color: #e9edff;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+.header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.orb {
+  width: 34px; height: 34px; border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #93c5fd, #8b5cf6 60%, #1d4ed8);
+  box-shadow: 0 0 18px rgba(79, 140, 255, 0.55);
+}
+h1 { font-size: 1rem; letter-spacing: 0.14em; margin: 0; }
+.status { font-size: 0.75rem; color: #8b96c2; }
+.actions { display: flex; flex-direction: column; gap: 7px; }
+button {
+  border-radius: 9px; padding: 8px 10px; font-size: 0.85rem; cursor: pointer; font-weight: 600;
+}
+button.primary {
+  background: linear-gradient(135deg, #4f8cff, #8b5cf6); color: #fff; border: none;
+}
+button.secondary {
+  background: #141a33; color: #e9edff; border: 1px solid #232c52;
+}
+.output {
+  margin-top: 10px; font-size: 0.74rem; color: #93c5fd; background: #0e1326;
+  border: 1px solid #232c52; border-radius: 8px; padding: 8px; max-height: 120px;
+  overflow: auto; white-space: pre-wrap;
+}

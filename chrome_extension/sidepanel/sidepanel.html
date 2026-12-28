@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>MUSE Side Panel</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <header>
+    <div class="orb"></div>
+    <div>
+      <h1>MUSE BROWSER AGENT</h1>
+      <p id="connBadge" class="badge">Disconnected</p>
+    </div>
+  </header>
+
+  <section class="card">
+    <label for="promptInput">Ask MUSE (Browser + Web + AI)</label>
+    <textarea id="promptInput" rows="3" placeholder="e.g., Find a laptop under 50000 rupees on Amazon, or summarize this page..."></textarea>
+    <div class="row">
+      <select id="langSelect">
+        <option value="auto">Auto EN/TA</option>
+        <option value="en">English</option>
+        <option value="ta">தமிழ்</option>
+      </select>
+      <button id="askBtn" class="primary">Ask MUSE</button>
+    </div>
+    <div id="aiReply" class="reply"></div>
+  </section>
+
+  <section class="card">
+    <div class="row between">
+      <h2>Quick Browser Actions</h2>
+      <button id="refreshTabsBtn" class="secondary">Refresh</button>
+    </div>
+    <div class="quick-grid">
+      <button id="inspectBtn" class="secondary">Inspect Page</button>
+      <button id="amazonBtn" class="secondary">Search Amazon</button>
+      <button id="canvaBtn" class="secondary">Open Canva</button>
+      <button id="gmailBtn" class="secondary">Open Gmail</button>
+    </div>
+    <div id="tabsList" class="list"></div>
+  </section>
+
+  <section class="card">
+    <h2>Connection Settings</h2>
+    <label>Windows Bridge URL</label>
+    <input id="bridgeInput" type="text" placeholder="ws://127.0.0.1:8765" />
+    <label>MUSE Backend URL</label>
+    <input id="backendInput" type="text" placeholder="http://127.0.0.1:8000" />
+    <div class="row">
+      <button id="saveCfgBtn" class="primary">Save &amp; Reconnect</button>
+      <button id="pauseBtn" class="secondary">Pause</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Recent Action Log</h2>
+    <div id="logList" class="list"></div>
+  </section>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>

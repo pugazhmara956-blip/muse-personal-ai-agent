@@ -1,0 +1,7 @@
+<resources>
+    <color name="muse_bg">#070913</color>
+    <color name="muse_surface">#0E1326</color>
+    <color name="muse_blue">#4F8CFF</color>
+    <color name="muse_purple">#8B5CF6</color>
+    <color name="muse_cyan">#22D3EE</color>
+</resources>

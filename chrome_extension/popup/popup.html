@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>MUSE Browser Agent</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="header">
+    <div class="orb"></div>
+    <div>
+      <h1>MUSE</h1>
+      <span id="statusText" class="status">Checking...</span>
+    </div>
+  </div>
+  <div class="actions">
+    <button id="openPanelBtn" class="primary">Open Full Side Panel</button>
+    <button id="inspectBtn" class="secondary">Inspect Active Tab</button>
+    <button id="listTabsBtn" class="secondary">List Open Tabs</button>
+    <button id="pauseBtn" class="secondary">Pause Agent</button>
+    <button id="reconnectBtn" class="secondary">Reconnect Bridge</button>
+  </div>
+  <pre id="output" class="output"></pre>
+  <script src="popup.js"></script>
+</body>
+</html>

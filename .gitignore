@@ -1,0 +1,60 @@
+# Environment & secrets — NEVER commit real keys or tokens
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+*.jks
+*.keystore
+local.properties
+google-services.json
+secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# SQLite databases & runtime data
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+muse_data/
+screenshots/
+downloads/
+
+# Android & Gradle
+.gradle/
+app/build/
+build/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+.idea/
+*.iml
+captures/
+.navigation/
+output.json
+
+# Node / JS
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
