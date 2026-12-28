@@ -20,8 +20,9 @@ object QuickCommandRouter {
         val text = prompt.trim()
         val lower = text.lowercase()
 
-        // Amazon search: "search amazon for laptop under 50000" / "open amazon and search for ..."
-        val amazonMatch = Regex("""(?i)amazon.*?(?:search(?:\s+for)?|find)\s+(.+)$""").find(text)
+        // Amazon search: "Search Amazon for laptop under 50000" / "Open Amazon and search for ..." / "Find ... on Amazon"
+        val amazonMatch = Regex("""(?i)(?:search|find)\s+amazon\s+(?:for\s+)?(.+)$""").find(text)
+            ?: Regex("""(?i)amazon.*?(?:search(?:\s+for)?|find)\s+(.+)$""").find(text)
             ?: Regex("""(?i)(?:search(?:\s+for)?|find)\s+(.+?)\s+on\s+amazon""").find(text)
         if (amazonMatch != null) {
             val q = amazonMatch.groupValues[1].trim()
@@ -29,8 +30,9 @@ object QuickCommandRouter {
             return "Amazon search for \"$q\"" to "https://www.amazon.in/s?k=$enc"
         }
 
-        // YouTube search
-        val ytMatch = Regex("""(?i)youtube.*?(?:search(?:\s+for)?|play|find)\s+(.+)$""").find(text)
+        // YouTube search: "Search YouTube for ..." / "Open YouTube and play ..." / "Find ... on YouTube"
+        val ytMatch = Regex("""(?i)(?:search|find|play)\s+youtube\s+(?:for\s+)?(.+)$""").find(text)
+            ?: Regex("""(?i)youtube.*?(?:search(?:\s+for)?|play|find)\s+(.+)$""").find(text)
             ?: Regex("""(?i)(?:search(?:\s+for)?|play|find)\s+(.+?)\s+on\s+youtube""").find(text)
         if (ytMatch != null) {
             val q = ytMatch.groupValues[1].trim()
