@@ -62,6 +62,7 @@ data class MuseSettings(
     val deviceName: String = "My-Android-Phone",
     val geminiApiKey: String = "",
     val geminiModel: String = "gemini-helium",
+    val enableDirectSearch: Boolean = false,
     val language: VoiceLanguage = VoiceLanguage.AUTO,
     val speechRate: Float = 1.0f,
     val wakePhraseEnabled: Boolean = false,

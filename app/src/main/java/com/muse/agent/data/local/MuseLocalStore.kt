@@ -75,6 +75,7 @@ class MuseLocalStore(context: Context) : SQLiteOpenHelper(context, "muse_local.d
             deviceName = prefs.getString("device_name", "My-Android-Phone") ?: "My-Android-Phone",
             geminiApiKey = prefs.getString("gemini_api_key", "") ?: "",
             geminiModel = prefs.getString("gemini_model", "gemini-helium") ?: "gemini-helium",
+            enableDirectSearch = prefs.getBoolean("enable_direct_search", false),
             language = lang,
             speechRate = prefs.getFloat("speech_rate", 1.0f),
             wakePhraseEnabled = prefs.getBoolean("wake_phrase", false),
@@ -91,6 +92,7 @@ class MuseLocalStore(context: Context) : SQLiteOpenHelper(context, "muse_local.d
             .putString("device_name", s.deviceName.trim())
             .putString("gemini_api_key", s.geminiApiKey.trim())
             .putString("gemini_model", s.geminiModel.trim().ifBlank { "gemini-helium" })
+            .putBoolean("enable_direct_search", s.enableDirectSearch)
             .putString("language", s.language.code)
             .putFloat("speech_rate", s.speechRate)
             .putBoolean("wake_phrase", s.wakePhraseEnabled)

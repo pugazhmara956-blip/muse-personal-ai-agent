@@ -15,14 +15,20 @@ import java.util.concurrent.TimeUnit
 data class DirectGeminiResult(
     val interactionId: String?,
     val reply: String,
-    val usedSearch: Boolean = false
+    val usedSearch: Boolean = false,
+    val usedModel: String = "gemini-helium"
 )
 
 /**
- * Allows MUSE Android to talk directly to the official Google Gemini Interactions REST API
- * using a user-supplied API key stored securely in EncryptedSharedPreferences.
+ * Talks directly to the official Google Gemini Interactions REST API using the user's
+ * own API key stored in EncryptedSharedPreferences.
  *
- * SECURITY: Never hardcode an API key in source code or APKs, and never log/echo the key.
+ * Includes smart free-tier resilience:
+ *  - Google Search grounding is optional (OFF by default to prevent free-tier 429 errors).
+ *  - On HTTP 429, automatically retries without google_search and falls back through
+ *    lighter current Gemini/Gemma models before showing a clear, friendly message.
+ *
+ * SECURITY: Never hardcode API keys, and always redact keys from error text.
  */
 object DirectGeminiClient {
     private const val ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions"
@@ -32,6 +38,13 @@ object DirectGeminiClient {
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
+
+    val FALLBACK_MODELS = listOf(
+        "gemini-helium",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemma-4-31b-it"
+    )
 
     fun isLikelyApiKey(value: String): Boolean {
         val v = value.trim()
@@ -46,6 +59,11 @@ object DirectGeminiClient {
     fun redactKey(text: String, apiKey: String): String {
         val k = apiKey.trim()
         return if (k.length >= 6) text.replace(k, "[REDACTED_KEY]") else text
+    }
+
+    fun buildFallbackChain(preferredModel: String): List<String> {
+        val clean = preferredModel.trim().ifBlank { "gemini-helium" }
+        return (listOf(clean) + FALLBACK_MODELS).distinct()
     }
 
     fun buildSystemInstruction(memories: List<MemoryItem>, languageCode: String): String {
@@ -63,7 +81,6 @@ object DirectGeminiClient {
             You are MUSE, a warm, intelligent personal AI assistant running on the user's Android phone.
             Language rule: $langRule
             Answer ANY general knowledge, science, math, coding, writing, business, or daily-life question clearly and concisely.
-            Use Google Search when current information is needed.
             Never ask for or store passwords or payment details.
 
             User personal memory:
@@ -71,7 +88,7 @@ object DirectGeminiClient {
         """.trimIndent()
     }
 
-    fun parseInteractionResponse(rawJson: String): DirectGeminiResult {
+    fun parseInteractionResponse(rawJson: String, usedModel: String = "gemini-helium"): DirectGeminiResult {
         val obj = JSONObject(rawJson)
         val interactionId = obj.optString("id").ifBlank { null }
         val textParts = mutableListOf<String>()
@@ -103,7 +120,28 @@ object DirectGeminiClient {
             obj.optString("output_text").trim().ifBlank { "I received an empty response from Gemini." }
         }
 
-        return DirectGeminiResult(interactionId = interactionId, reply = reply, usedSearch = usedSearch)
+        return DirectGeminiResult(
+            interactionId = interactionId,
+            reply = reply,
+            usedSearch = usedSearch,
+            usedModel = usedModel
+        )
+    }
+
+    fun formatFriendlyError(code: Int, rawBody: String, apiKey: String): String {
+        val safe = redactKey(rawBody, apiKey)
+        if (code == 429) {
+            return "Your Gemini API key has hit its quota / rate limit (HTTP 429) across all fallback models.\n\n" +
+                "How to fix:\n" +
+                "1. Open https://aistudio.google.com/rate-limit to check your quota.\n" +
+                "2. Make sure your key belongs to a project with active Gemini API quota (or free-tier allowance).\n" +
+                "3. Try switching model to \"3.5-flash-lite\" in Settings, or wait a minute and retry.\n\n" +
+                "Tip: Commands like \"Search Amazon for ...\", \"Open YouTube\", \"Open Canva\", or \"Open Gmail\" work instantly on your phone with zero API quota!"
+        }
+        if (code == 401 || code == 403) {
+            return "Gemini API authentication failed (HTTP $code). Please verify your API key in Settings > Direct Phone AI."
+        }
+        return "Gemini API HTTP $code: ${safe.take(320)}"
     }
 
     suspend fun chat(
@@ -113,57 +151,83 @@ object DirectGeminiClient {
         languageCode: String,
         memories: List<MemoryItem>,
         previousInteractionId: String?,
-        attachments: List<AttachmentPayload> = emptyList()
+        attachments: List<AttachmentPayload> = emptyList(),
+        enableGoogleSearch: Boolean = false
     ): Result<DirectGeminiResult> = withContext(Dispatchers.IO) {
         val key = apiKey.trim()
         if (key.isEmpty()) return@withContext Result.failure(IllegalArgumentException("Gemini API key is empty."))
 
-        runCatching {
-            val payload = JSONObject()
-                .put("model", model.trim().ifBlank { "gemini-helium" })
-                .put("system_instruction", buildSystemInstruction(memories, languageCode))
-                .put("tools", JSONArray().put(JSONObject().put("type", "google_search")))
+        val chain = buildFallbackChain(model)
+        var lastCode = 0
+        var lastRaw = ""
 
-            if (!previousInteractionId.isNullOrBlank()) {
-                payload.put("previous_interaction_id", previousInteractionId)
-            }
+        for (candidateModel in chain) {
+            val attempts = if (enableGoogleSearch) listOf(true, false) else listOf(false)
+            for (useSearch in attempts) {
+                val payload = JSONObject()
+                    .put("model", candidateModel)
+                    .put("system_instruction", buildSystemInstruction(memories, languageCode))
 
-            if (attachments.isEmpty()) {
-                payload.put("input", message)
-            } else {
-                val inputArr = JSONArray()
-                attachments.forEach { att ->
-                    val type = when {
-                        att.mimeType.startsWith("image/") -> "image"
-                        att.mimeType.startsWith("audio/") -> "audio"
-                        else -> "document"
+                if (useSearch) {
+                    payload.put("tools", JSONArray().put(JSONObject().put("type", "google_search")))
+                }
+                // Only reuse previousInteractionId on the primary preferred model to avoid cross-model mismatch
+                if (candidateModel == chain.first() && !previousInteractionId.isNullOrBlank()) {
+                    payload.put("previous_interaction_id", previousInteractionId)
+                }
+
+                if (attachments.isEmpty()) {
+                    payload.put("input", message)
+                } else {
+                    val inputArr = JSONArray()
+                    attachments.forEach { att ->
+                        val type = when {
+                            att.mimeType.startsWith("image/") -> "image"
+                            att.mimeType.startsWith("audio/") -> "audio"
+                            else -> "document"
+                        }
+                        inputArr.put(
+                            JSONObject()
+                                .put("type", type)
+                                .put("mime_type", att.mimeType)
+                                .put("data", att.dataBase64)
+                        )
                     }
-                    inputArr.put(
-                        JSONObject()
-                            .put("type", type)
-                            .put("mime_type", att.mimeType)
-                            .put("data", att.dataBase64)
+                    inputArr.put(JSONObject().put("type", "text").put("text", message))
+                    payload.put("input", inputArr)
+                }
+
+                val req = Request.Builder()
+                    .url(ENDPOINT)
+                    .header("x-goog-api-key", key)
+                    .header("Content-Type", "application/json")
+                    .post(payload.toString().toRequestBody(jsonMedia))
+                    .build()
+
+                try {
+                    http.newCall(req).execute().use { resp ->
+                        val raw = resp.body?.string() ?: "{}"
+                        if (resp.isSuccessful) {
+                            return@withContext Result.success(parseInteractionResponse(raw, candidateModel))
+                        }
+                        lastCode = resp.code
+                        lastRaw = raw
+                        // Retry immediately without search or with next fallback model on 429 or unsupported-model 404/400
+                        if (resp.code == 429 || resp.code == 404 || (resp.code == 400 && useSearch)) {
+                            continue
+                        }
+                        return@withContext Result.failure(
+                            IllegalStateException(formatFriendlyError(resp.code, raw, key))
+                        )
+                    }
+                } catch (exc: Exception) {
+                    return@withContext Result.failure(
+                        IllegalStateException("Network error contacting Gemini: ${redactKey(exc.message ?: "unknown", key)}")
                     )
                 }
-                inputArr.put(JSONObject().put("type", "text").put("text", message))
-                payload.put("input", inputArr)
-            }
-
-            val req = Request.Builder()
-                .url(ENDPOINT)
-                .header("x-goog-api-key", key)
-                .header("Content-Type", "application/json")
-                .post(payload.toString().toRequestBody(jsonMedia))
-                .build()
-
-            http.newCall(req).execute().use { resp ->
-                val raw = resp.body?.string() ?: "{}"
-                if (!resp.isSuccessful) {
-                    val safe = redactKey(raw, key).take(400)
-                    error("Gemini API HTTP ${resp.code}: $safe")
-                }
-                parseInteractionResponse(raw)
             }
         }
+
+        Result.failure(IllegalStateException(formatFriendlyError(lastCode, lastRaw, key)))
     }
 }

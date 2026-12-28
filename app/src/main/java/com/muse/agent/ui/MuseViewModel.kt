@@ -224,6 +224,29 @@ class MuseViewModel(application: Application) : AndroidViewModel(application) {
                 (!_state.value.health.reachable || !DirectGeminiClient.isValidHttpUrl(cfg.backendUrl))
 
             if (useDirectGemini) {
+                // Handle common phone app/search commands instantly via Android Intents (zero API quota!)
+                val localAction = QuickCommandRouter.tryHandleLocally(getApplication(), trimmed)
+                if (localAction.handled) {
+                    val botMsg = ChatMessage(
+                        id = "q_${UUID.randomUUID().toString().take(10)}",
+                        conversationId = convId,
+                        role = "assistant",
+                        content = localAction.reply,
+                        language = cfg.language.code,
+                        toolSummary = "Android Quick Action"
+                    )
+                    store.saveMessage(botMsg)
+                    _state.update {
+                        it.copy(
+                            messages = it.messages + botMsg,
+                            isSending = false,
+                            orbState = if (it.settings.micMuted) OrbState.MUTED else OrbState.IDLE
+                        )
+                    }
+                    if (cfg.autoSpeakReplies) voiceEngine?.speak(localAction.reply.substringBefore("\n"))
+                    return@launch
+                }
+
                 val directRes = DirectGeminiClient.chat(
                     apiKey = cfg.geminiApiKey,
                     model = cfg.geminiModel,
@@ -231,7 +254,8 @@ class MuseViewModel(application: Application) : AndroidViewModel(application) {
                     languageCode = cfg.language.code,
                     memories = _state.value.memories,
                     previousInteractionId = store.getDirectInteractionId(),
-                    attachments = listOfNotNull(attachment)
+                    attachments = listOfNotNull(attachment),
+                    enableGoogleSearch = cfg.enableDirectSearch
                 )
                 directRes.onSuccess { res ->
                     if (!res.interactionId.isNullOrBlank()) {
@@ -243,7 +267,7 @@ class MuseViewModel(application: Application) : AndroidViewModel(application) {
                         role = "assistant",
                         content = res.reply,
                         language = cfg.language.code,
-                        toolSummary = if (res.usedSearch) "Direct Gemini • Google Search" else "Direct Gemini (${cfg.geminiModel})"
+                        toolSummary = if (res.usedSearch) "Direct Gemini (${res.usedModel}) • Search" else "Direct Gemini (${res.usedModel})"
                     )
                     store.saveMessage(botMsg)
                     _state.update {
@@ -260,7 +284,7 @@ class MuseViewModel(application: Application) : AndroidViewModel(application) {
                         id = "e_${UUID.randomUUID().toString().take(10)}",
                         conversationId = convId,
                         role = "assistant",
-                        content = "Direct Gemini error:\n$safeMsg\n\nCheck Settings > Gemini API Key and your internet connection."
+                        content = safeMsg
                     )
                     store.saveMessage(botMsg)
                     _state.update {

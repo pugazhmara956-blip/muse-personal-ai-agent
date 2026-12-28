@@ -87,15 +87,18 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
-            Text("Model", color = MuseMuted, style = MaterialTheme.typography.labelMedium)
+            Text("Model (auto-falls back on 429 quota)", color = MuseMuted, style = MaterialTheme.typography.labelMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("gemini-helium", "gemini-4-neon", "gemini-3.5-flash-lite").forEach { m ->
+                listOf("gemini-helium", "gemini-3.5-flash-lite", "gemma-4-31b-it").forEach { m ->
                     FilterChip(
                         selected = geminiModel == m,
                         onClick = { geminiModel = m },
-                        label = { Text(m.removePrefix("gemini-"), maxLines = 1) }
+                        label = { Text(m.removePrefix("gemini-").removeSuffix("-it"), maxLines = 1) }
                     )
                 }
+            }
+            ToggleRow("Enable Google Search grounding (uses extra quota)", state.settings.enableDirectSearch) {
+                onSave(state.settings.copy(enableDirectSearch = it))
             }
             Button(
                 onClick = {

@@ -48,4 +48,35 @@ class DirectGeminiClientTest {
         assertEquals("Hello from MUSE!", res.reply)
         assertTrue(res.usedSearch)
     }
+
+    @Test
+    fun buildsFallbackChainWithoutDuplicates() {
+        val chain = DirectGeminiClient.buildFallbackChain("gemini-3.5-flash-lite")
+        assertEquals("gemini-3.5-flash-lite", chain.first())
+        assertTrue(chain.contains("gemini-helium"))
+        assertTrue(chain.contains("gemma-4-31b-it"))
+        assertEquals(chain.size, chain.distinct().size)
+    }
+
+    @Test
+    fun formatsFriendly429QuotaMessage() {
+        val msg = DirectGeminiClient.formatFriendlyError(429, """{"error":"too_many_requests"}""", "AQ.Fake123")
+        assertTrue(msg.contains("quota"))
+        assertTrue(msg.contains("aistudio.google.com/rate-limit"))
+        assertFalse(msg.contains("AQ.Fake123"))
+    }
+
+    @Test
+    fun quickCommandRouterParsesAmazonAndYoutube() {
+        val amazon = com.muse.agent.automation.QuickCommandRouter.parseSearchUrl(
+            "Search Amazon for a laptop under 50000 rupees"
+        )
+        assertTrue(amazon != null && amazon.second.startsWith("https://www.amazon.in/s?k="))
+        val yt = com.muse.agent.automation.QuickCommandRouter.parseSearchUrl(
+            "search youtube for Tamil coding tutorial"
+        )
+        assertTrue(yt != null && yt.second.startsWith("https://www.youtube.com/results?search_query="))
+        val canva = com.muse.agent.automation.QuickCommandRouter.parseSearchUrl("Open Canva")
+        assertEquals("https://www.canva.com", canva?.second)
+    }
 }
