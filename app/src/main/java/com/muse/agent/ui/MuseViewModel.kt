@@ -12,6 +12,7 @@ import com.muse.agent.automation.DeviceStatusProvider
 import com.muse.agent.automation.MuseAccessibilityService
 import com.muse.agent.automation.MuseNotificationListenerService
 import com.muse.agent.automation.PhoneActionExecutor
+import com.muse.agent.automation.QuickCommandRouter
 import com.muse.agent.data.models.ApprovalItem
 import com.muse.agent.data.models.AttachmentPayload
 import com.muse.agent.data.models.BackendHealth

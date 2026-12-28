@@ -205,20 +205,22 @@ object DirectGeminiClient {
                     .build()
 
                 try {
-                    http.newCall(req).execute().use { resp ->
+                    val outcome: Pair<Int, String>? = http.newCall(req).execute().use { resp ->
                         val raw = resp.body?.string() ?: "{}"
                         if (resp.isSuccessful) {
                             return@withContext Result.success(parseInteractionResponse(raw, candidateModel))
                         }
-                        lastCode = resp.code
-                        lastRaw = raw
-                        // Retry immediately without search or with next fallback model on 429 or unsupported-model 404/400
                         if (resp.code == 429 || resp.code == 404 || (resp.code == 400 && useSearch)) {
-                            continue
+                            Pair(resp.code, raw)
+                        } else {
+                            return@withContext Result.failure(
+                                IllegalStateException(formatFriendlyError(resp.code, raw, key))
+                            )
                         }
-                        return@withContext Result.failure(
-                            IllegalStateException(formatFriendlyError(resp.code, raw, key))
-                        )
+                    }
+                    if (outcome != null) {
+                        lastCode = outcome.first
+                        lastRaw = outcome.second
                     }
                 } catch (exc: Exception) {
                     return@withContext Result.failure(
